@@ -11,13 +11,17 @@ import {
     Alert,
     ScrollView,
     LogBox,
-    Platform,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
-// 💡 THÊM DÒNG NÀY ĐỂ SỬ DỤNG NAVIGATION HOOK
 import { useNavigation } from "@react-navigation/native"; 
 // ⚠️ Đảm bảo bạn đã khai báo và export 'db' từ file firebase/firebase.js
-import { db } from "../firebase/firebase"; 
+import {
+  sendPasswordResetEmail,
+  createUserWithEmailAndPassword,
+} from "firebase/auth";
+
+import { auth, db } from "../firebase/firebase";
+
 import { ref, onValue, off, push, set, update, remove } from "firebase/database";
 
 // Tắt cảnh báo LogBox để giao diện sạch sẽ hơn khi phát triển
@@ -29,40 +33,16 @@ const ZONE_OPTIONS = [
     { label: "Dĩ An", value: "Dĩ An" },
     { label: "Thuận An", value: "Thuận An" },
     { label: "Thủ Dầu Một", value: "Thủ Dầu Một" },
-    { label: "Thủ Đức", value: "Thủ Đức" },
+    { label: "Thủ Đức", "value": "Thủ Đức" },
     { label: "Khu vực khác", value: "Khu vực khác" },
 ];
 
-// --- Cấu hình Kỳ Thanh toán (ĐÃ BAO GỒM 10 NGÀY) ---
-const PAYMENT_TERM_OPTIONS = [
-    { label: "Chọn Kỳ Thanh Toán (Bắt buộc)", value: "" },
-    { label: "Mỗi tuần (7 ngày)", value: "Weekly" },
-    { label: "10 ngày", value: "TenDays" }, 
-    { label: "Nửa tháng (15 ngày)", value: "BiWeekly" },
-    { label: "Mỗi tháng (30 ngày)", value: "Monthly" },
-    { label: "Thỏa thuận khác", value: "Negotiated" },
-];
-
-// Hàm định dạng số tiền
-const formatCurrency = (amount) => {
-    // Định dạng số tiền Việt Nam Đồng
-    if (typeof amount !== 'number') return "0 VND";
-    return amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
-};
-
-// --- Hàm tìm nhãn từ giá trị Kỳ thanh toán ---
-const getPaymentTermLabel = (value) => {
-    const safeValue = value || ""; 
-    return PAYMENT_TERM_OPTIONS.find(o => o.value === safeValue)?.label || "Chưa xác định";
-};
-
+// --- COMPONENT CHÍNH ---
 
 export default function ManageCustomersScreen() { 
-    // 💡 KHAI BÁO NAVIGATION HOOK Ở ĐÂY
     const navigation = useNavigation();
 
     const [customers, setCustomers] = useState([]);
-    const [payments, setPayments] = useState({});
     const [loading, setLoading] = useState(true);
     const [modalVisible, setModalVisible] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState(null);
@@ -73,19 +53,19 @@ export default function ManageCustomersScreen() {
     const [phone, setPhone] = useState("");
     const [zone, setZone] = useState("");
     const [detailAddress, setDetailAddress] = useState("");
-    const [paymentTerm, setPaymentTerm] = useState(""); 
 
     // State cho tính năng LỌC
     const [filterZone, setFilterZone] = useState("");
+    // 💡 MỚI: State cho tính năng tìm kiếm theo Tên
+    const [searchText, setSearchText] = useState(""); 
 
     const [debugMessage, setDebugMessage] = useState("Đang khởi tạo...");
 
-    // 🔹 Lấy danh sách khách hàng & Công nợ từ Firebase
+    // 🔹 Lấy danh sách khách hàng từ Firebase
     useEffect(() => {
         setDebugMessage("Bắt đầu lắng nghe Firebase...");
         const usersRef = ref(db, "users"); 
-        const paymentsRef = ref(db, "payments");
-        let usersUnsubscribe, paymentsUnsubscribe;
+        let usersUnsubscribe;
         
         // 1. Lắng nghe Khách hàng
         usersUnsubscribe = onValue(
@@ -99,7 +79,6 @@ export default function ManageCustomersScreen() {
                             .map((key) => ({
                                 id: key,
                                 ...data[key],
-                                paymentTerm: data[key].paymentTerm || "", 
                                 address: data[key].address || "",
                             }));
                         setCustomers(list);
@@ -122,45 +101,11 @@ export default function ManageCustomersScreen() {
             }
         );
 
-        // 2. Lắng nghe Công nợ
-        paymentsUnsubscribe = onValue(
-            paymentsRef,
-            (snapshot) => {
-                try {
-                    const data = snapshot.val() || {};
-                    setPayments(data);
-                    setDebugMessage(`Đã tải dữ liệu công nợ.`);
-                } catch (e) {
-                    console.error("❌ Lỗi xử lý snapshot công nợ:", e);
-                    setDebugMessage(`Lỗi xử lý dữ liệu công nợ: ${e.message}`);
-                }
-            },
-            (error) => {
-                console.error("❌ Lỗi khi tải dữ liệu công nợ từ Firebase:", error);
-                setDebugMessage(`LỖI KẾT NỐI CÔNG NỢ: ${error.message}`);
-            }
-        );
-
         return () => {
             if (usersUnsubscribe) off(usersRef, "value", usersUnsubscribe);
-            if (paymentsUnsubscribe) off(paymentsRef, "value", paymentsUnsubscribe);
             setDebugMessage("Dừng lắng nghe Firebase.");
         };
     }, []);
-
-    // 🔹 Tính tổng công nợ chưa thanh toán cho khách hàng (Giữ nguyên)
-    const getUnpaidTotal = (customerId) => {
-        const customerPayments = payments[customerId];
-        if (!customerPayments) return 0;
-
-        let total = 0;
-        Object.values(customerPayments).forEach(period => {
-            if (!period.paid) {
-                total += period.total || 0;
-            }
-        });
-        return total;
-    };
 
     const resetForm = () => {
         setName("");
@@ -168,14 +113,13 @@ export default function ManageCustomersScreen() {
         setPhone("");
         setZone("");
         setDetailAddress("");
-        setPaymentTerm(""); 
         setEditingCustomer(null);
     };
 
-    // 🔹 Thêm hoặc cập nhật khách hàng (Giữ nguyên)
+    // 🔹 Thêm hoặc cập nhật khách hàng
     const handleSave = async () => {
-        if (!name.trim() || !email.trim() || !zone.trim() || !paymentTerm.trim()) {
-            Alert.alert("⚠️ Lỗi", "Vui lòng nhập đủ Tên, Email, Khu vực giao hàng và Kỳ Thanh Toán.");
+        if (!name.trim() || !email.trim() || !zone.trim()) { 
+            Alert.alert("⚠️ Lỗi", "Vui lòng nhập đủ Tên, Email và Khu vực giao hàng.");
             return;
         }
 
@@ -194,23 +138,41 @@ export default function ManageCustomersScreen() {
                     email, 
                     phone, 
                     address: fullAddress,
-                    paymentTerm, 
                 });
                 Alert.alert("✅ Thành công", "Cập nhật khách hàng thành công!");
                 setDebugMessage("Cập nhật thành công.");
-            } else {
-                const newRef = push(ref(db, "users"));
-                await set(newRef, {
-                    name,
-                    email,
-                    phone,
-                    address: fullAddress,
-                    role: "customer",
-                    paymentTerm, 
-                });
-                Alert.alert("✅ Thành công", "Đã thêm khách hàng mới!");
-                setDebugMessage("Thêm mới thành công.");
-            }
+} else {
+    try {
+        // 1️⃣ Tạo mật khẩu tạm ngẫu nhiên
+        const tempPassword = Math.random().toString(36).slice(2, 10);
+
+        // 2️⃣ Tạo user trên Firebase Auth
+        const userCredential = await createUserWithEmailAndPassword(auth, email, tempPassword);
+        const uid = userCredential.user.uid;
+
+        // 3️⃣ Lưu thông tin khách hàng vào Realtime DB, key = UID thật
+        await set(ref(db, `users/${uid}`), {
+            name,
+            email,
+            phone,
+            address: fullAddress,
+            role: "customer",
+            createdAt: Date.now(),
+        });
+
+        // 4️⃣ Gửi email để khách tự đặt mật khẩu
+        await sendPasswordResetEmail(auth, email);
+
+        Alert.alert("✅ Đã tạo tài khoản", "Email kích hoạt đã gửi cho khách hàng!");
+
+        setDebugMessage("Tạo khách hàng thành công.");
+    } catch (error) {
+        console.error("Lỗi tạo tài khoản khách:", error);
+        Alert.alert("❌ Lỗi", error.message || "Không thể tạo khách hàng.");
+        setDebugMessage("Lỗi khi tạo khách hàng.");
+    }
+}
+
             resetForm();
             setModalVisible(false);
         } catch (err) {
@@ -220,7 +182,7 @@ export default function ManageCustomersScreen() {
         }
     };
 
-    // 🔹 Xóa khách hàng (Giữ nguyên)
+    // 🔹 Xóa khách hàng
     const handleDelete = (id) => {
         Alert.alert("Xóa khách hàng", "Bạn có chắc muốn xóa khách hàng này? (Hành động này không thể hoàn tác)", [
             { text: "Hủy" },
@@ -231,9 +193,8 @@ export default function ManageCustomersScreen() {
                     setDebugMessage(`Đang xóa khách hàng ID: ${id}...`);
                     try {
                         await remove(ref(db, `users/${id}`));
-                        await remove(ref(db, `payments/${id}`)); 
-
-                        Alert.alert("🗑️ Đã xóa", "Khách hàng và dữ liệu công nợ liên quan đã bị xóa!");
+                        
+                        Alert.alert("🗑️ Đã xóa", "Khách hàng đã bị xóa!"); 
                         setDebugMessage("Xóa thành công.");
                     } catch (err) {
                         console.error(err);
@@ -245,13 +206,12 @@ export default function ManageCustomersScreen() {
         ]);
     };
 
-    // 🔹 Mở modal để sửa (Giữ nguyên)
+    // 🔹 Mở modal để sửa
     const handleEdit = (customer) => {
         setEditingCustomer(customer);
         setName(customer.name || "");
         setEmail(customer.email || "");
         setPhone(customer.phone || "");
-        setPaymentTerm(customer.paymentTerm || ""); 
 
         const currentAddress = customer.address || "";
         let foundZone = "";
@@ -276,43 +236,31 @@ export default function ManageCustomersScreen() {
         setModalVisible(true);
     };
 
-    // 💡 HÀM XỬ LÝ CHUYỂN TRANG
-    const handleViewDebt = (customerId, customerName) => {
-        // Tên màn hình đích theo yêu cầu của bạn là 'ManageOrdersScreen'
-        navigation.navigate('ManageOrders', {
-            customerId: customerId,
-            customerName: customerName,
-            filterMode: 'UnpaidDebt', // Thêm tham số để màn hình đích biết cần lọc theo công nợ
-        });
-    };
-
     // --- LOGIC HIỂN THỊ LOADING ---
     if (loading) { 
         return (
             <View style={styles_v2.center}>
                 <ActivityIndicator size="large" color="#4a4e69" />
-                <Text style={{ marginTop: 10, color: "#4a4e69" }}>Đang tải danh sách khách hàng và công nợ...</Text>
+                <Text style={{ marginTop: 10, color: "#4a4e69" }}>Đang tải danh sách khách hàng...</Text>
                 <Text style={{ marginTop: 5, fontSize: 12, color: '#888' }}>{debugMessage}</Text>
             </View>
         );
     }
     // --- KẾT THÚC LOGIC HIỂN THỊ LOADING ---
 
-    // LOGIC LỌC DỮ LIỆU TRÊN CLIENT (Giữ nguyên)
+    // LOGIC LỌC DỮ LIỆU TRÊN CLIENT
     const filteredCustomers = customers
         .filter(customer => {
-            if (!filterZone) {
-                return true;
-            }
-            return (customer.address || "").startsWith(filterZone);
+            // Lọc theo Khu vực
+            const zoneMatch = !filterZone || (customer.address || "").startsWith(filterZone);
+            
+            // Lọc theo Tên (MỚI)
+            const searchMatch = !searchText || (customer.name || '').toLowerCase().includes(searchText.toLowerCase());
+
+            return zoneMatch && searchMatch;
         })
         .sort((a, b) => {
-            const unpaidA = getUnpaidTotal(a.id);
-            const unpaidB = getUnpaidTotal(b.id);
-            
-            if (unpaidA !== unpaidB) {
-                return unpaidB - unpaidA;
-            }
+            // Sắp xếp mặc định theo Tên
             return (a.name || '').localeCompare(b.name || '');
         });
 
@@ -329,6 +277,18 @@ export default function ManageCustomersScreen() {
                 <Text style={styles_v2.addButtonText}>➕ Thêm Khách hàng Mới</Text>
             </TouchableOpacity>
             
+            {/* 💡 KHU VỰC TÌM KIẾM THEO TÊN (MỚI) */}
+            <View style={styles_v2.searchContainer}>
+                <TextInput
+                    style={styles_v2.searchInput}
+                    placeholder="🔍 Tìm kiếm theo Tên khách hàng..."
+                    placeholderTextColor="#9a9a9a"
+                    value={searchText}
+                    onChangeText={setSearchText}
+                />
+            </View>
+            {/* KẾT THÚC TÌM KIẾM THEO TÊN */}
+
             {/* KHU VỰC BỘ LỌC KHU VỰC */}
             <View style={styles_v2.filterContainer}>
                 <Text style={styles_v2.filterLabel}>Lọc theo Khu vực:</Text>
@@ -354,45 +314,26 @@ export default function ManageCustomersScreen() {
 
             {filteredCustomers.length === 0 && !loading ? (
                 <Text style={styles_v2.empty}>
-                    {filterZone ? `Không tìm thấy khách hàng ở khu vực "${filterZone}".` : "Chưa có khách hàng nào."}
+                    {searchText || filterZone 
+                        ? "Không tìm thấy khách hàng phù hợp với điều kiện lọc." 
+                        : "Chưa có khách hàng nào."
+                    }
                 </Text>
             ) : (
                 <FlatList
                     data={filteredCustomers} 
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => {
-                        const unpaidTotal = getUnpaidTotal(item.id);
-                        const hasUnpaidDebt = unpaidTotal > 0;
-
                         return (
-                            <View style={[styles_v2.customerCard, hasUnpaidDebt && styles_v2.debtCard]}>
+                            <View style={styles_v2.customerCard}>
                                 <View style={styles_v2.customerInfo}>
                                     <Text style={styles_v2.name_v2}>{item.name}</Text>
                                     <Text style={styles_v2.detailText_v2}>📧 {item.email}</Text>
                                     <Text style={styles_v2.detailText_v2}>📞 {item.phone}</Text>
                                     <Text style={styles_v2.detailText_v2}>🏠 {item.address}</Text>
-                                    
-                                    {/* HIỂN THỊ KỲ THANH TOÁN */}
-                                    <Text style={styles_v2.termText}>
-                                        ⏳ Kỳ TT: {getPaymentTermLabel(item.paymentTerm)}
-                                    </Text>
-                                    
-                                    {/* HIỂN THỊ TỔNG NỢ CHƯA TRẢ */}
-                                    <Text style={[styles_v2.debtText, hasUnpaidDebt && styles_v2.highDebtText]}>
-                                        ⚠️ Chưa thanh toán: {formatCurrency(unpaidTotal)}
-                                    </Text>
                                 </View>
                                 
                                 <View style={styles_v2.actionGroup}>
-                                    {hasUnpaidDebt && (
-                                        <TouchableOpacity
-                                            style={[styles_v2.actionButton, styles_v2.debtDetailButton]}
-                                            onPress={() => handleViewDebt(item.id, item.name)} // 👈 CẬP NHẬT CHỨC NĂNG CHUYỂN TRANG
-                                        >
-                                            <Text style={styles_v2.actionBtnText}>Xem nợ</Text>
-                                        </TouchableOpacity>
-                                    )}
-
                                     <TouchableOpacity
                                         style={[styles_v2.actionButton, styles_v2.editButton]}
                                         onPress={() => handleEdit(item)}
@@ -458,7 +399,7 @@ export default function ManageCustomersScreen() {
                                 keyboardType="phone-pad"
                             />
 
-                            <Text style={styles_v2.sectionTitle}>Địa chỉ giao hàng</Text>
+                            <Text style={styles_v2.sectionTitle}>Địa chỉ giao hàng (Bắt buộc)</Text>
                             
                             {/* Picker khu vực (Bắt buộc) */}
                             <View style={styles_v2.pickerContainer_v2}>
@@ -488,24 +429,6 @@ export default function ManageCustomersScreen() {
                                 textAlignVertical="top"
                             />
 
-                            {/* KHU VỰC KỲ THANH TOÁN */}
-                            <Text style={styles_v2.sectionTitle}>Kỳ thanh toán</Text>
-                            <View style={styles_v2.pickerContainer_v2}>
-                                <Picker
-                                    selectedValue={paymentTerm}
-                                    onValueChange={(itemValue) => setPaymentTerm(itemValue)}
-                                    style={styles_v2.picker_v2}
-                                >
-                                    {PAYMENT_TERM_OPTIONS.map((item) => (
-                                        <Picker.Item
-                                            key={item.value}
-                                            label={item.label}
-                                            value={item.value}
-                                        />
-                                    ))}
-                                </Picker>
-                            </View>
-                            {/* KẾT THÚC KỲ THANH TOÁN */}
                         </ScrollView>
 
                         {/* Nút hành động cố định dưới Modal */}
@@ -533,7 +456,7 @@ export default function ManageCustomersScreen() {
     );
 } 
 
-// 💅 Styles HOÀN CHỈNH (Giữ nguyên)
+// 💅 Styles HOÀN CHỈNH (Cập nhật styles mới)
 const styles_v2 = StyleSheet.create({
     container: { flex: 1, backgroundColor: "#f4f4f9", padding: 15 },
     center: { flex: 1, justifyContent: "center", alignItems: "center" },
@@ -552,6 +475,21 @@ const styles_v2 = StyleSheet.create({
         fontWeight: "700",
     },
     empty: { textAlign: "center", marginTop: 20, color: "#888" },
+
+    // 💡 MỚI: Style cho Tìm kiếm
+    searchContainer: {
+        marginBottom: 10,
+    },
+    searchInput: {
+        height: 45,
+        borderWidth: 1,
+        borderColor: "#c9c9c9",
+        borderRadius: 8,
+        paddingHorizontal: 15,
+        fontSize: 16,
+        backgroundColor: "#fff",
+        color: "#22223b",
+    },
 
     filterContainer: {
         marginBottom: 15,
@@ -584,15 +522,11 @@ const styles_v2 = StyleSheet.create({
         marginBottom: 10,
         padding: 15,
         borderLeftWidth: 5, 
-        borderLeftColor: "#4a4e69",
+        borderLeftColor: "#4a4e69", // Giữ màu mặc định
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         elevation: 2,
-    },
-    debtCard: {
-        borderLeftColor: "#D32F2F",
-        backgroundColor: "#FFF3E0",
     },
     customerInfo: {
         flex: 1,
@@ -609,23 +543,7 @@ const styles_v2 = StyleSheet.create({
         color: "#6c757d",
         lineHeight: 18,
     },
-    termText: {
-        fontSize: 13,
-        color: "#4a4e69", 
-        fontWeight: '700',
-        marginTop: 5,
-    },
-    debtText: {
-        fontSize: 14,
-        color: "#6c757d", 
-        fontWeight: '600',
-        marginTop: 5,
-    },
-    highDebtText: { 
-        color: "#D32F2F", 
-        fontWeight: 'bold',
-        fontSize: 15,
-    },
+
     actionGroup: {
         flexDirection: 'column',
         justifyContent: 'center',
@@ -633,15 +551,11 @@ const styles_v2 = StyleSheet.create({
         width: 70,
     },
     actionButton: {
-        padding: 6,
+        padding: 8, 
         borderRadius: 8,
         width: '100%',
         alignItems: "center",
-        marginBottom: 5,
-    },
-    debtDetailButton: {
-        backgroundColor: "#FF9800",
-        marginBottom: 8,
+        marginBottom: 8, 
     },
     editButton: {
         backgroundColor: "#f0b429", 
@@ -649,7 +563,7 @@ const styles_v2 = StyleSheet.create({
     deleteButton: {
         backgroundColor: "#d90429", 
     },
-    actionBtnText: { color: "#fff", fontWeight: "600", fontSize: 12 },
+    actionBtnText: { color: "#fff", fontWeight: "600", fontSize: 13 }, 
 
     modalContainer: {
         flex: 1,

@@ -3,9 +3,11 @@ import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { AuthProvider, AuthContext } from "./src/contexts/AuthContext";
 
+import AdminCustomerInvoiceDetailScreen from "./src/screens/AdminCustomerInvoiceDetailScreen"
 import LoginScreen from "./src/screens/LoginScreen";
 import RegisterScreen from "./src/screens/RegisterScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import AdminCustomerInvoiceScreen from "./src/screens/AdminCustomerInvoiceScreen";
 import FactoryScreen from "./src/screens/FactoryScreen";
 import ManageCustomersScreen from "./src/screens/ManageCustomersScreen";
 import ManageProductsScreen from "./src/screens/ManageProductsScreen";
@@ -90,9 +92,19 @@ function AppNavigator() {
             <Stack.Screen
               name="ManageEmployees"
               component={ManageEmployeesScreen}
-              options={{ title: "👨‍💼 Nhân viên" }}
+              options={{ title: "👷 Quản lý Nhân viên" }}
             />
             <Stack.Screen
+              name="AdminCustomerInvoice"
+              component={AdminCustomerInvoiceScreen}
+              options={{ title: "Chi tiết hóa đơn" }}
+            />
+                        <Stack.Screen
+              name="AdminCustomerInvoiceDetail"
+              component={AdminCustomerInvoiceDetailScreen}
+              options={{ title: "Chi tiết hóa đơn" }}
+            />
+                        <Stack.Screen
               name="ManageOrders"
               component={ManageOrdersScreen}
               options={{ title: "Quản lý đơn hàng" }}
@@ -149,7 +161,7 @@ function AppNavigator() {
 <Stack.Screen
   name="EditOrderScreen"
   component={EditOrderScreen}
-  options={{ title: "đơn hàng" }}
+  options={{ title: "Chỉnh sửa đơn hàng" }}
 />
     <Stack.Screen
   name="ChangePassword"

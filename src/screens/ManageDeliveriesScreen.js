@@ -521,7 +521,7 @@ export default function ManageDeliveriesScreen({ navigation }) {
 
                                         {/* HIỂN THỊ TỔNG SẢN PHẨM CỦA KHU VỰC */}
                                         <View style={[styles.totalsBox, styles.zoneTotalsBox]}>
-                                            <Text style={styles.totalTitle}>Tổng sản phẩm cần giao tại **{zone}**:</Text>
+                                            <Text style={styles.totalTitle}>Tổng sản phẩm cần giao tại {zone}:</Text>
                                             {Object.keys(zoneTotals).map((name) => (
                                                 <Text key={name} style={styles.totalItem}>
                                                     • {name}: <Text style={{ fontWeight: "bold" }}>{zoneTotals[name]}</Text> bao
@@ -557,7 +557,7 @@ export default function ManageDeliveriesScreen({ navigation }) {
             {/* --- PHẦN 2: KHÁCH HÀNG CHƯA ĐẶT ĐƠN HÀNG TRONG BUỔI ĐÃ CHỌN --- */}
             <View style={styles.noOrderSection}>
                 <Text style={styles.noOrderSectionTitle}>
-                    🔔 Khách chưa đặt đơn cho **{currentSessionLabel}** ({customersWithoutOrderInCurrentSession.length})
+                    🔔 Khách chưa đặt đơn cho {currentSessionLabel} ({customersWithoutOrderInCurrentSession.length})
                 </Text>
                 
                 {customersWithoutOrderInCurrentSession.length > 0 ? (

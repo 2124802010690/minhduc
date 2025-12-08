@@ -55,11 +55,7 @@ export default function CustomerTabs() {
         component={InvoiceScreen}
         options={{ title: "Hóa đơn" }}
       />
-      <Tab.Screen
-        name="Notifications"
-        component={NotificationScreen}
-        options={{ title: "Thông báo", headerShown: false }}
-      />
+
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}

@@ -376,7 +376,7 @@ export default function EditOrderScreen({ route, navigation }) {
                 ListHeaderComponent={() => (
                     <View style={styles.headerContainer}>
                         <Text style={styles.dateText}>
-                            📅 Đơn hàng ngày: **{new Date(originalOrder.deliveryDate).toLocaleDateString("vi-VN")}**
+                            📅 Đơn hàng ngày: {new Date(originalOrder.deliveryDate).toLocaleDateString("vi-VN")}
                         </Text>
                         <Text style={styles.addressText}>
                             📍 Địa chỉ: {originalOrder.address}

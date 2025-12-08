@@ -1,9 +1,12 @@
+// firebase.js (chuẩn nhất 2025 cho React Native)
+
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
+  getAuth,
   initializeAuth,
   getReactNativePersistence,
 } from "firebase/auth";
-import ReactNativeAsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getDatabase } from "firebase/database";
 
 const firebaseConfig = {
@@ -17,15 +20,15 @@ const firebaseConfig = {
   measurementId: "G-QX557T28LW",
 };
 
-// 🔹 Nếu app chưa được khởi tạo thì khởi tạo mới
+// 🔥 Khởi tạo App
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-// ✅ Luôn khởi tạo Auth với AsyncStorage persistence
+// 🔥 Auth chuẩn (cho React Native phải có persistence)
 const auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(ReactNativeAsyncStorage),
+  persistence: getReactNativePersistence(AsyncStorage),
 });
 
-// ✅ Khởi tạo Database
+// 🔥 Database
 const db = getDatabase(app);
 
 export { app, auth, db };

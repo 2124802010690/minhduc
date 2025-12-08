@@ -18,7 +18,6 @@ export default function FactoryScreen() {
             Alert.alert("Lỗi", "Không thể đăng xuất. Vui lòng thử lại.");
         }
     };
-
     return (
         <View style={styles.container}>
             <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
@@ -35,9 +34,8 @@ export default function FactoryScreen() {
                 </View>
 
                 {/* 🔹 Tiêu đề trang */}
-                <Text style={styles.title}>🏭 TRANG QUẢN LÝ NHÀ MÁY</Text>
-                <Text style={styles.subtitle}>Chọn chức năng bạn muốn thực hiện:</Text>
-
+  
+        
                 {/* 🔹 Danh sách chức năng */}
                 <View style={styles.menuContainer}>
                     <TouchableOpacity
@@ -72,15 +70,6 @@ export default function FactoryScreen() {
                         <Text style={styles.emoji}>🧾</Text>
                         <Text style={styles.cardText}>Quản lý đơn hàng</Text>
                     </TouchableOpacity> */}
-
-                    <TouchableOpacity
-                        style={styles.card}
-                        onPress={() => navigation.navigate("ManageInvoices")}
-                    >
-                        <Text style={styles.emoji}>💰</Text>
-                        <Text style={styles.cardText}>Quản lý hóa đơn</Text>
-                    </TouchableOpacity>
-
                     <TouchableOpacity
                         style={styles.card}
                         onPress={() => navigation.navigate("ManageDeliveries")}
@@ -88,13 +77,12 @@ export default function FactoryScreen() {
                         <Text style={styles.emoji}>🚚</Text>
                         <Text style={styles.cardText}>Quản lý giao hàng</Text>
                     </TouchableOpacity>
-
                     <TouchableOpacity
                         style={styles.card}
-                        onPress={() => navigation.navigate("RevenueStatistics")}
+                        onPress={() => navigation.navigate("ManageInvoices")}
                     >
-                        <Text style={styles.emoji}>📊</Text>
-                        <Text style={styles.cardText}>Thống kê doanh thu</Text>
+                        <Text style={styles.emoji}>💰</Text>
+                        <Text style={styles.cardText}>Quản lý hóa đơn</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -140,19 +128,8 @@ const styles = StyleSheet.create({
         color: "#555",
         fontStyle: "italic",
     },
-    title: {
-        fontSize: 20,
-        fontWeight: "700",
-        color: "#004d40",
-        textAlign: "center",
-        marginBottom: 6,
-    },
-    subtitle: {
-        fontSize: 15,
-        color: "#555",
-        textAlign: "center",
-        marginBottom: 25,
-    },
+
+
     menuContainer: {
         width: "100%",
         alignItems: "center",
