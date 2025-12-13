@@ -220,7 +220,7 @@ export default function ProfileScreen() {
       {/* 🔝 Nút đăng xuất */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={22} color="#fff" />
-        <Text style={styles.logoutText}>Đăng xuất</Text>
+     
       </TouchableOpacity>
 
       {/* Ảnh đại diện */}
@@ -319,12 +319,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 3,
   },
-  logoutText: {
-    color: "#fff",
-    fontWeight: "700",
-    marginLeft: 4,
-    fontSize: 13,
-  },
+
   avatar: {
     width: 120,
     height: 120,
